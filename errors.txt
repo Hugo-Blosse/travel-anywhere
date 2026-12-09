@@ -1,0 +1,87 @@
+Raport defektów — część backendowa (travel-anywhere-be)
+=========================================================
+
+[BUG-BE-01] Akceptowanie przyszłej (oraz dzisiejszej) daty urodzenia (birthDate) przy tworzeniu rezerwacji
+Komponent: travel-anywhere-be (POST /booking, BookingValidator / CreateBookingRequest)
+Powiązany test automatyczny: BookingApiTests.testCreateBookingWithFutureBirthDateShouldBeRejected
+
+Instrukcja reprodukcji:
+1. Uruchom backend (TravelAnywhereBeApplication na porcie 8080).
+2. Wyślij żądanie POST http://localhost:8080/booking z nagłówkiem Content-Type: application/json i treścią:
+   {
+     "hotelId": "100126882",
+     "hotelName": "Studio Krakow Lea by Renters",
+     "firstName": "Sabre",
+     "lastName": "Academy",
+     "birthDate": "2099-01-01",
+     "email": "future-birth@test.com",
+     "startDate": "2027-01-10",
+     "endDate": "2027-01-15",
+     "numberOfGuests": 2
+   }
+3. (Przypadek brzegowy) Powtórz żądanie z "birthDate" równą dacie dzisiejszej — serwer również akceptuje rezerwację.
+
+Oczekiwany rezultat:
+Serwer odrzuca żądanie statusem 400 Bad Request, ponieważ data urodzenia nie może być w przyszłości (ani równa dacie dzisiejszej dla osoby dokonującej rezerwacji).
+
+Aktualny rezultat:
+Serwer zwraca status 200 OK i zapisuje rezerwację z przyszłą (lub dzisiejszą) datą urodzenia.
+
+---------------------------------------------------------
+
+[BUG-BE-02] Wykrywanie konfliktu rezerwacji jest wrażliwe na wielkość liter w adresie e-mail
+Komponent: travel-anywhere-be (POST /booking, BookingValidator.isBookingConflict)
+Powiązany test automatyczny: BookingValidatorUnitTests.bookingValidatorThrowsConflictForCaseInsensitiveEmail
+
+Instrukcja reprodukcji:
+1. Uruchom backend na porcie 8080.
+2. Wyślij pierwsze żądanie POST http://localhost:8080/booking z adresem e-mail "case-test@test.com" oraz zakresem dat "2027-02-01" - "2027-02-05":
+   {
+     "hotelId": "100126882",
+     "hotelName": "Studio Krakow Lea by Renters",
+     "firstName": "Sabre",
+     "lastName": "Academy",
+     "birthDate": "1995-06-10",
+     "email": "case-test@test.com",
+     "startDate": "2027-02-01",
+     "endDate": "2027-02-05",
+     "numberOfGuests": 2
+   }
+3. Wyślij drugie żądanie POST http://localhost:8080/booking na ten sam zakres dat, zmieniając wielkość liter w polu "email" na "CASE-TEST@TEST.COM".
+
+Oczekiwany rezultat:
+Drugie żądanie zostaje odrzucone statusem 409 Conflict, ponieważ dotyczy tego samego użytkownika.
+(Uwaga dot. standardu: zgodnie z RFC 5321 część lokalna przed '@' formalnie może być rozróżniana pod względem wielkości liter, jednak w systemie rezerwacyjnym przyjęto założenie biznesowe o traktowaniu całego adresu e-mail jako case-insensitive; w szczególności część domenowa zawsze jest nieczuła na wielkość liter.)
+
+Aktualny rezultat:
+Serwer zwraca status 200 OK i tworzy drugą, nakładającą się rezerwację (metoda BookingValidator.isBookingConflict używa equals() zamiast equalsIgnoreCase()).
+
+---------------------------------------------------------
+Raport defektów — część frontendowa (travel-anywhere-ui)
+
+[BUG-UI-01] Możliwość zamówienia hotelu (utworzenia rezerwacji) przez niezalogowanego użytkownika
+Komponent: travel-anywhere-be (POST /booking, autoryzacja) oraz formularz rezerwacji w UI (/form/{hotelId})
+Powiązany test automatyczny: UiSystemTests.shouldPreventBookingWhenUserIsNotLoggedIn
+
+Instrukcja reprodukcji (API):
+1. Uruchom backend na porcie 8080.
+2. Wyślij żądanie POST http://localhost:8080/booking z nagłówkiem Content-Type: application/json, BEZ tokena autoryzacyjnego i BEZ ciasteczka sesji, z treścią:
+   {
+     "hotelId": "100010539",
+     "hotelName": "E2E Test Hotel",
+     "firstName": "Anna",
+     "lastName": "Nowak",
+     "birthDate": "1998-03-10",
+     "email": "anon.test@example.com",
+     "startDate": "2027-01-10",
+     "endDate": "2027-01-12",
+     "numberOfGuests": 2
+   }
+
+Oczekiwany rezultat:
+Serwer odrzuca żądanie statusem 401 Unauthorized, ponieważ rezerwację może utworzyć wyłącznie zalogowany użytkownik. Rezerwacja nie zostaje zapisana, a użytkownik pozostaje niezalogowany (widoczny link "Login", brak linku "Sign out").
+
+Aktualny rezultat:
+Serwer nie zwraca statusu 401 i przyjmuje żądanie od niezalogowanego użytkownika (rezerwacja zostaje utworzona), przez co test automatyczny kończy się niepowodzeniem na asercji statusu HTTP (oczekiwano 401).
+
+Priorytet: wysoki (brak kontroli dostępu do operacji zapisu danych).
