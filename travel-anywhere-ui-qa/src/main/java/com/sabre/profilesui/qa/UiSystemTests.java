@@ -111,7 +111,7 @@ public class UiSystemTests extends PlayWrightRunner {
         assertThat(bookingsPage.bookingItems().filter(new Locator.FilterOptions().setHasText(uniqueEmail))).hasCount(1);
     }
 
-
+    //zwraca błąd przy niezalogowanym użytkowniku
     @Test()
     public void shouldPreventBookingWhenUserIsNotLoggedIn() {
         String uniqueEmail = "anon." + System.currentTimeMillis() + "@example.com";
