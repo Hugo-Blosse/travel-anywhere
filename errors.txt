@@ -58,7 +58,6 @@ Serwer zwraca status 200 OK i tworzy drugą, nakładającą się rezerwację (me
 
 ---------------------------------------------------------
 Raport defektów — część frontendowa (travel-anywhere-ui)
-=========================================================
 
 [BUG-UI-01] Możliwość zamówienia hotelu (utworzenia rezerwacji) przez niezalogowanego użytkownika
 Komponent: travel-anywhere-be (POST /booking, autoryzacja) oraz formularz rezerwacji w UI (/form/{hotelId})
